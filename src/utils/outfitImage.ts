@@ -5,7 +5,7 @@ const MANNEQUIN_MAX_WIDTH_RATIO = 0.78;
 const MANNEQUIN_MAX_HEIGHT_RATIO = 0.84;
 const OUTPUT_DISPLAY_SIZE = { width: 139, height: 400 } as const;
 
-// 前處理人台圖：縮放至安全範圍，置中在白色畫布上
+// 前處理人台圖：縮放至安全範圍，置中在主題色 (#fafafa) 畫布上
 export async function preprocessMannequinImage(buffer: Buffer): Promise<Buffer> {
   const innerWidth = Math.round(PERSON_TARGET.width * MANNEQUIN_MAX_WIDTH_RATIO);
   const innerHeight = Math.round(PERSON_TARGET.height * MANNEQUIN_MAX_HEIGHT_RATIO);
@@ -29,7 +29,7 @@ export async function preprocessMannequinImage(buffer: Buffer): Promise<Buffer> 
       width: PERSON_TARGET.width,
       height: PERSON_TARGET.height,
       channels: 4,
-      background: { r: 255, g: 255, b: 255, alpha: 1 },
+      background: { r: 250, g: 250, b: 250, alpha: 1 }, // 使用主題色 #fafafa
     },
   })
     .composite([{ input: resized, left, top }])

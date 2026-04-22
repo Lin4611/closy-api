@@ -100,69 +100,68 @@ function buildVirtualOutfitPrompt(clothesItems: VirtualOutfitItem[]): string {
   const hasDress = clothesItems.some(item => item.category === 'dress');
   const hasTop = clothesItems.some(item => item.category === 'top');
   const hasLowerBody = clothesItems.some(item => ['bottom', 'skirt'].includes(item.category));
+  const hasOuterwear = clothesItems.some(item => item.category === 'outerwear');
+  const hasShoes = clothesItems.some(item => item.category === 'shoes');
 
+  // 1. 核心指令：固定人台與 #fafafa 背景
+  const coreDirectives = [
+    "Your task is garment compositing only: place the provided garments onto the fixed base mannequin and preserve the original mannequin, framing, and background outside garment placement areas.",
+    "Hard constraints: preserve the base mannequin's original front-facing standing pose, centered full-body framing, body proportions, and viewing angle.",
+    "The mannequin must remain centered with the same full-body framing and scale as the base image. Do not shift, crop, resize, or restyle the mannequin.",
+    "The background must remain clean off-white (hex #fafafa). Do not add gradients, shadows, floor, wall, or any environmental elements.",
+    "Do not generate a new scene, studio set, or decorative background. The output must stay a simple clean off-white ecommerce background only.",
+    "Restrict edits to garment placement areas only. Do not repaint or alter empty background regions outside the mannequin silhouette."
+  ];
+
+  // 2. 模式專屬規則
   let modeLines: string[] = [];
-  const lowerBodyLines: string[] = [];
-  const referenceLines: string[] = [];
-  let refCount = 2;
-
-  for (const item of clothesItems) {
-    if (item.category === 'dress') {
-      referenceLines.push(`Reference image ${refCount}: One-piece garment / dress (primary reference). Preserve the exact garment identity, silhouette, color, material, and length.`);
-    } else if (item.category === 'top') {
-      referenceLines.push(`Reference image ${refCount}: Upper body garment (top). Preserve the exact top design, hem silhouette, and original material.`);
-    } else if (item.category === 'bottom') {
-      referenceLines.push(`Reference image ${refCount}: Lower body garment (pants/bottom). Preserve the exact silhouette and fit.`);
-    } else if (item.category === 'skirt') {
-      referenceLines.push(`Reference image ${refCount}: Lower body garment (skirt). Preserve the exact silhouette, length, and material.`);
-    } else if (item.category === 'outerwear') {
-      referenceLines.push(`Reference image ${refCount}: Outerwear garment. It must remain clearly visible as a separate outer layer without replacing the inner garments.`);
-    } else if (item.category === 'shoes') {
-      referenceLines.push(`Reference image ${refCount}: Footwear (shoes). Place on the mannequin's feet and preserve the exact shoe design, silhouette, and color.`);
-    }
-    refCount++;
-  }
-
   if (hasDress) {
     modeLines = [
-      'The outfit is a dress-based/one-piece look.',
-      'The dress must remain a single main garment worn on the mannequin body.',
-      'Do not turn the dress into separates and do not invent extra layers.',
-      'Dress shoulders must align closely with the mannequin shoulders.',
-      'The upper bodice must appear worn on the mannequin, not pasted beside it, and the dress should fit naturally to the torso and legs.',
+      "The outfit is a dress-based look. The dress must remain a single main garment worn on the mannequin body.",
+      "Do not turn the dress into separates and do not invent extra layers.",
+      "Dress shoulders must align closely with the mannequin shoulders. The bodice should fit naturally to the torso.",
+      "If outerwear is present, treat it as a clearly separate outer layer over the dress. Maintain visible layering."
     ];
-  } else if (hasTop && hasLowerBody) {
+  } else if (hasTop || hasLowerBody) {
     modeLines = [
-      'The outfit is a separates look (top and bottom).',
-      'The top and the bottom must remain two separate garments.',
-      'Do not merge the top and lower piece into one dress, jumpsuit, or one-piece garment.',
-      'Do not fully tuck the top into the lower garment and do not blend the two garments into a dress-like silhouette.',
-      'The waist connection between the top and the lower garment must look natural, aligned, and worn together, without a floating gap.',
-      'Allow only a very slight natural overlap at the center front waist if needed.',
-    ];
-    lowerBodyLines.push(
-      'The bottom garment must fit naturally to the mannequin waist, hips, and leg position.',
-      'Do not enlarge the lower body, do not widen the hips or legs, and keep the lower garment fitted to the original mannequin proportions.',
-    );
-  } else if (hasTop && !hasLowerBody) {
-    modeLines = [
-      'The outfit is a top-only look. The mannequin should only wear the provided upper body garment.',
-      'Do not invent or generate pants, skirts, or any lower body garments.',
-      'The lower body of the mannequin must remain bare (white and featureless).',
-    ];
-  } else if (!hasTop && hasLowerBody) {
-    modeLines = [
-      'The outfit is a bottom-only look. The mannequin should only wear the provided lower body garment.',
-      'Do not invent or generate shirts, t-shirts, or any upper body garments.',
-      'The upper body of the mannequin must remain bare (white and featureless).',
+      "The outfit is a separates look. The top and the bottom/skirt must remain separate garments.",
+      "Do not merge the top and lower piece into one dress or jumpsuit.",
+      "The waist connection must look natural and aligned, without a floating gap or artificial edges.",
+      "Preserve the original top hem silhouette. Do not fully tuck the top unless it looks natural."
     ];
   }
 
+  // 3. 外套與鞋子細節
+  const detailLines: string[] = [];
+  if (hasOuterwear) {
+    detailLines.push(
+      "Outerwear is an outer layer only and must not replace the main clothing.",
+      "Preserve outerwear sleeves from shoulder to wrist. Do not crop, shorten, or reduce it to a vest.",
+      "Outer sleeves must remain symmetrical and extend naturally to both sides."
+    );
+  }
+
+  if (hasShoes) {
+    detailLines.push(
+      "Shoes must be worn naturally on both feet of the mannequin. Align them with the mannequin's stance.",
+      "Render exactly one intended pair of shoes only. Do not duplicate or place them beside the mannequin.",
+      "Do not render shoes as standalone product objects; they must be wearable on the mannequin."
+    );
+  }
+
+  // 4. 衣物參考列表
+  const referenceLines = clothesItems.map((item, i) => {
+    return `Reference image ${i + 2}: ${item.category} reference. Preserve the exact garment identity, silhouette, color, and material.`;
+  });
+
   return [
-    ...VIRTUAL_OUTFIT_BASE_DIRECTIVES,
+    ...coreDirectives,
+    "--- MODE RULES ---",
     ...modeLines,
-    ...lowerBodyLines,
-    '--- GARMENT REFERENCES ---',
+    "--- DETAIL RULES ---",
+    ...detailLines,
+    "--- GARMENT REFERENCES ---",
+    "Reference image 1: Fixed base mannequin on an off-white (#fafafa) background.",
     ...referenceLines,
   ].join('\n');
 }
@@ -223,9 +222,11 @@ export async function generateVirtualOutfitImage(
           role: 'user',
           parts: [
             { text: strictPrompt },
+            // Reference image 1: Mannequin
             { inlineData: { mimeType: 'image/png', data: processedModelBuffer.toString('base64') } },
+            // Reference image 2, 3...: Garments
             ...clothesItems.map(item => ({
-              inlineData: { mimeType: 'image/jpeg', data: item.buffer.toString('base64') },
+              inlineData: { mimeType: 'image/png', data: item.buffer.toString('base64') },
             })),
           ],
         },
